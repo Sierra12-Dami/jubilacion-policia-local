@@ -10,15 +10,24 @@ const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'
 $('reference').value=today();
 $('conditions').innerHTML=CONDITIONS.map(c=>'<p>'+escape(c)+'</p>').join('')+'<p>Si desmarcas la continuidad, se conservan los totales. Esa simulación no acredita el alta necesaria para aplicar la reducción.</p>';
 $('sources').innerHTML=SOURCES.map(s=>`<a class="source" href="${escape(s.url)}" target="_blank" rel="noopener noreferrer">${arrow}<span>${escape(s.title)}</span><small>${escape(s.detail)}</small></a>`).join('');
-function read(){return {birth:$('birth').value,reference:$('reference').value,total:$('total').value,police:$('police').value,project:$('project').checked};}
-function servicePeriod(){return $('police-by-date').checked?{start:$('police-start').value,end:$('reference').value,excluded:Number($('police-excluded').value||0)}:null;}
+// Admite enteros sin separador o con agrupaciones de millar españolas.
+// No se aceptan decimales, notación científica ni agrupaciones incorrectas.
+export function parseDays(value, optional=false){
+  const raw=String(value??'').trim();
+  if(!raw)return optional?0:'';
+  if(!/^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/.test(raw))return NaN;
+  const n=Number(raw.replace(/\./g,''));
+  return Number.isSafeInteger(n)?n:NaN;
+}
+function read(){return {birth:$('birth').value,reference:$('reference').value,total:parseDays($('total').value),police:parseDays($('police').value),project:$('project').checked};}
+function servicePeriod(){return $('police-by-date').checked?{start:$('police-start').value,end:$('reference').value,excluded:parseDays($('police-excluded').value,true)}:null;}
 function identity(){return {servicePeriod:servicePeriod(),name:$('person-name').value.trim(),id:$('person-id').value.trim(),town:$('town').value.trim(),notes:$('notes').value.trim(),breakdown:breakdown?{...breakdown}:null,isExample};}
 function showErrors(errors){$('form-errors').hidden=!errors.length;$('form-errors').innerHTML=errors.length?'<ul>'+errors.map(e=>'<li>'+escape(e)+'</li>').join('')+'</ul>':'';}
 function markStale(){isExample=false;if(current){stale=true;const banner=$('stale-banner');if(banner)banner.hidden=false;const button=$('prepare-pdf');if(button)button.disabled=true;$('top-report').disabled=true;}}
 ['birth','reference','total','police','project'].forEach(id=>$(id).addEventListener('input',()=>{markStale();if(id==='police')breakdown=null;if(id==='reference'&&$('police-by-date').checked)updateServiceDays();}));
 function updateServiceDays(){
   if(!$('police-by-date').checked)return [];
-  const result=policeDaysBetween($('police-start').value,$('reference').value,$('police-excluded').value||0);
+  const result=policeDaysBetween($('police-start').value,$('reference').value,parseDays($('police-excluded').value,true));
   breakdown=null;$('police').value=result.days===null?'':result.days;
   $('service-status').textContent=result.errors.length?result.errors.join(' '):`${number(result.span)} días entre las fechas − ${number(result.excluded)} días descontados = ${number(result.days)} días policiales.`;
   $('service-status').classList.toggle('invalid',!!result.errors.length);return result.errors;
@@ -31,8 +40,8 @@ function updateServiceMode(touch=true){
 ['police-start','police-excluded'].forEach(id=>$(id).addEventListener('input',()=>{markStale();updateServiceDays();}));
 ['career','interim','practice'].forEach(id=>$(id).addEventListener('input',()=>{breakdown=null;$('breakdown-message').textContent='Pulsa «Aplicar suma» para actualizar el total policial.';}));
 $('apply-breakdown').addEventListener('click',()=>{
-  const values=['career','interim','practice'].map(id=>Number($(id).value||0));
-  if(values.some(v=>!Number.isSafeInteger(v)||v<0)){$('breakdown-message').textContent='Utiliza días enteros iguales o mayores que cero.';return;}
+  const values=['career','interim','practice'].map(id=>parseDays($(id).value,true));
+  if(values.some(v=>!Number.isSafeInteger(v)||v<0)){$('breakdown-message').textContent='Utiliza días enteros iguales o mayores que cero, con o sin punto de millar.';return;}
   $('police-by-days').checked=true;updateServiceMode(false);markStale();breakdown={career:values[0],interim:values[1],practice:values[2]};$('police').value=values.reduce((a,b)=>a+b,0);
   $('breakdown-message').textContent=`Total policial: ${number(Number($('police').value))} días. El total global no se ha modificado.`;
 });
@@ -71,7 +80,7 @@ function render(result){
     </div></article>`;
   $('prepare-pdf').addEventListener('click',openReport);$('top-report').disabled=false;
 }
-function run(){const periodErrors=updateServiceDays()||[];if(periodErrors.length){showErrors(periodErrors);markStale();return;}const result=calculate(read());showErrors(result.errors);if(result.errors.length){markStale();$('form-errors').scrollIntoView({block:'nearest',behavior:'smooth'});return;}current=result;stale=false;render(result);}
+function run(){const periodErrors=updateServiceDays()||[];if(periodErrors.length){showErrors(periodErrors);markStale();return;}const data=read();const malformed=[['total','Días cotizados globales'],['police','Días efectivos como Policía Local']].filter(([key])=>Number.isNaN(data[key])).map(([,label])=>label+': introduce días enteros, por ejemplo 14000 o 14.000.');if(malformed.length){showErrors(malformed);markStale();return;}const result=calculate(data);showErrors(result.errors);if(result.errors.length){markStale();$('form-errors').scrollIntoView({block:'nearest',behavior:'smooth'});return;}current=result;stale=false;render(result);}
 $('form').addEventListener('submit',e=>{e.preventDefault();run();});
 $('example').addEventListener('click',()=>{for(const [id,value] of Object.entries({birth:'1968-01-01',reference:'2027-01-01',total:'14000',police:'13505'}))$(id).value=value;$('project').checked=true;$('police-by-days').checked=true;updateServiceMode(false);$('police-excluded').value='0';['police-start','person-name','person-id','town','notes','career','interim','practice'].forEach(id=>$(id).value='');breakdown=null;$('breakdown-message').textContent='';isExample=true;run();});
 $('clear').addEventListener('click',()=>{$('form').reset();$('reference').value=today();$('project').checked=true;updateServiceMode(false);current=null;stale=false;isExample=false;breakdown=null;$('result').innerHTML=placeholder;$('top-report').disabled=true;$('breakdown-message').textContent='';showErrors([]);});

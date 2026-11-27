@@ -13,7 +13,7 @@ export function ageAt(birth,day) {
 export const yearsMonths=(y,m)=>`${y} años${m?' y '+m+' meses':''}`;
 export const ageMonths=m=>yearsMonths(Math.floor(m/12),m%12);
 export const reduction=d=>`${Math.floor(d/365)} años${d%365?' y '+(d%365)+' días':''}`;
-export const routeLabel=r=>({five:'Adelanto de hasta 5 años',six:'Adelanto de 6 años',ordinary:'Sin adelanto policial'}[r]||'Sin fecha calculable');
+export const routeLabel=r=>({five:'Límite de hasta 5 años',six:'Límite de hasta 6 años',ordinary:'Sin adelanto policial'}[r]||'Sin fecha calculable');
 export const SOURCES = [
   {title:'Real Decreto 1449/2018',detail:'Artículos 1 a 6 y disposición transitoria primera.',url:'https://www.boe.es/eli/es/rd/2018/12/14/1449/con'},
   {title:'Seguridad Social · edad y cotización',detail:'Tabla de edades y conversión de días a años y meses.',url:'https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10963/28393/28396/28472?changeLanguage=es'},
@@ -30,10 +30,19 @@ export const CONDITIONS=[
   'Debe comprobarse la carencia específica de 2 años dentro de los últimos 15, el alta y los requisitos del artículo 5. Los totales introducidos no permiten verificar toda la vida laboral.',
   'La fecha principal es el primer día jubilado y de efectos de la pensión, suponiendo cese el día anterior, alta y solicitud en plazo. El último día trabajado cuenta en la cotización, también si es el cumpleaños. No se calcula la cuantía ni se sustituye la resolución del INSS.'
 ];
+// Diferencia real entre las fechas de efectos de las dos pensiones, no el límite legal.
+export function effectiveAdvance(result,day=result.day) {
+  const ordinary=result.routes.ordinary;
+  if(ordinary===null||day===null)return null;
+  return ordinary<=day?'0 días':ageAt(day+1,ordinary+1);
+}
 export function advanceText(result) {
-  if(result.route==='ordinary')return 'Con estos datos, no puede anticipar la jubilación por servicio policial.';
-  const s=result.state,days=result.route==='six'?s.reduction6:s.reduction5;
-  return `Puede acogerse a un adelanto de ${reduction(days)} sobre una edad ordinaria de ${ageMonths(s.ordinaryMonths)}.`;
+  const s=result.state,actual=effectiveAdvance(result);
+  if(result.route==='ordinary'||actual==='0 días')return 'Con estos datos, no se obtiene un adelanto efectivo respecto a la jubilación ordinaria prevista.';
+  const days=result.route==='six'?s.reduction6:s.reduction5;
+  const first=actual===null?'No se puede cuantificar el adelanto efectivo sin una fecha ordinaria calculable.':`Adelanto efectivo respecto a la jubilación ordinaria prevista: ${actual}.`;
+  const tie=result.routes.five!==null&&result.routes.five===result.routes.six?' Los límites de 5 y 6 años conducen a la misma fecha.':'';
+  return `${first} Reducción máxima computable en esta fecha: ${reduction(days)} sobre la edad ordinaria de referencia de ${ageMonths(s.ordinaryMonths)}.${tie}`;
 }
 export function milestoneText(m,reference) {
   if(m.already)return `Ya acreditados a ${date(reference)}.`;
@@ -45,7 +54,7 @@ export function resultReason(r) {
   if(r.day===r.reference)return `En la fecha de consulta (${date(r.day)}) ya reúne los requisitos numéricos. No se reconstruyen fechas anteriores.`;
   const previous=stateOn(r.input,r.day-1),period=yearsMonths(s.rule.globalYears,s.rule.globalMonths);
   if(s.total>=s.rule.global&&previous.total<s.rule.global)return `El ${date(r.day)} completa ${period} cotizados y reúne los demás requisitos. Puede cesar ese día, sin esperar al siguiente cumpleaños.`;
-  if(r.route==='six'&&previous.police<s.rule.sixService)return `El ${date(r.day)} completa ${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} como Policía Local y reúne la edad necesaria para el adelanto de 6 años.`;
+  if(r.route==='six'&&previous.police<s.rule.sixService)return `El ${date(r.day)} completa ${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} como Policía Local y reúne la edad de acceso con el límite de hasta 6 años.`;
   if(r.route!=='ordinary'&&s.fullPoliceYears>previous.fullPoliceYears)return `El ${date(r.day)} completa ${s.fullPoliceYears} años policiales. Con esa cotización obtiene la reducción necesaria para jubilarse.`;
   return `El ${date(r.day)} cumple la edad de acceso y ya reúne la cotización necesaria. Ese es el último día trabajado.`;
 }
@@ -61,7 +70,7 @@ export function scenarioText(r,key) {
   if(day===null)return {title:routeLabel(key),available:false,detail:'No permite jubilarse antes de la fecha sin adelanto con estos datos.'};
   const s=stateOn(r.input,day),days=key==='six'?s.reduction6:s.reduction5;
   return {title:routeLabel(key),available:true,day,pensionDay:day+1,
-    detail:`Adelanto aplicable: ${reduction(days)}. Edad ordinaria de referencia: ${ageMonths(s.ordinaryMonths)}.`};
+    detail:`Reducción computable con este límite: ${reduction(days)}. Edad ordinaria de referencia: ${ageMonths(s.ordinaryMonths)}. Adelanto efectivo respecto a la jubilación ordinaria prevista: ${effectiveAdvance(r,day)??'no calculable'}.${r.routes.five!==null&&r.routes.five===r.routes.six?' Ambos límites conducen a la misma fecha.':''}`};
 }
 export function diagnosisText(d) {
   if(d.historical) return 'Este cumpleaños es anterior a la consulta. El total aportado no permite conocer lo cotizado entonces.';
@@ -82,7 +91,8 @@ export function traceRows(result) {
     ['Cotización policial para el tope de 6',`${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} · ${number(s.rule.sixService)} días`],
     ['Años policiales completos',String(s.fullPoliceYears)],
     ['Reducción antes de aplicar el tope',reduction(s.coefficientDays)],
-    ['Reducción aplicada',result.route==='ordinary'?'Sin reducción':reduction(result.route==='six'?s.reduction6:s.reduction5)],
+    ['Reducción máxima computable en esta fecha',result.route==='ordinary'?'Sin reducción':reduction(result.route==='six'?s.reduction6:s.reduction5)],
+    ['Adelanto efectivo respecto a la jubilación ordinaria prevista',effectiveAdvance(result)??'No calculable'],
     ['Días futuros añadidos a cada total',number(s.elapsed)]
   ];
 }

@@ -37,13 +37,13 @@ export function buildPdf(result,person={},issued=''){
   if(person.servicePeriod)paragraph(`Cómputo policial desde el ingreso: ${date(Date.parse(person.servicePeriod.start+'T00:00:00Z')/86400000)} a ${date(result.reference)}, ambos incluidos; ${number(person.servicePeriod.excluded)} días no computables descontados. Se presupone servicio continuado.`,8.5,'muted',false,4);
   if(person.breakdown)paragraph(`Desglose policial aportado: ${number(person.breakdown.career)} días de carrera, ${number(person.breakdown.interim)} de interinidad y ${number(person.breakdown.practice)} de prácticas efectivas.`,8.5,'muted',false,4);
   paragraph(`38 años y 6 meses globales (${number(result.milestones.global2027.target)} días, regla desde 2027): ${milestoneText(result.milestones.global2027,result.reference)}`,9,'ink',false,5);
-  paragraph(`Servicio policial para adelantar 6 años: ${yearsMonths(result.state.rule.sixYears,result.state.rule.sixMonths)} en ${result.state.rule.year}. ${milestoneText(result.milestones.policeSix,result.reference)}`,9,'ink',false,5);
+  paragraph(`Servicio policial para el límite de hasta 6 años: ${yearsMonths(result.state.rule.sixYears,result.state.rule.sixMonths)} en ${result.state.rule.year}. ${milestoneText(result.milestones.policeSix,result.reference)}`,9,'ink',false,5);
   paragraph(`Años policiales completos al cesar: ${result.state.fullPoliceYears}. Reducción por coeficiente antes del límite: ${reduction(result.state.coefficientDays)}.`,8.5,'muted',false,4);
   heading('02 · Jubilación ordinaria, sin adelanto policial');
   paragraph(ordinaryText(result),9,'ink',false,5);
   paragraph(result.input.project?'Esta alternativa y las fechas de cotización posteriores al cese suponen que continúa trabajando hasta ellas.':'Esta alternativa mantiene fijos los días cotizados.',8.5,'muted',false,4);
   newPage();text('Supuestos y fundamento del cálculo',48,y,20,true);y+=23;paragraph(name,9,'muted',false,4);
-  heading('03 · Adelantos de la edad ordinaria');
+  heading('03 · Comparación de los límites de reducción');
   for(const key of ['five','six']){const option=scenarioText(result,key);paragraph(option.title,9.5,'ink',true,2);paragraph(option.detail+(option.available?` Último día trabajado: ${date(option.day)}. Primer día jubilado: ${date(option.pensionDay)}.`:''),9,'muted',false,6);}
   heading('04 · Al cumplir 59 y 60 años');
   for(const d of result.diagnostics)paragraph(`${d.age} años (${date(d.day)}): ${diagnosisText(d)}`,8.5,'muted',false,5);

@@ -20,3 +20,9 @@
 .brand-role{display:block;color:var(--muted);font-size:10px;letter-spacing:0;font-weight:400;margin-top:3px;line-height:1.2}
 @media(max-width:720px){.brand-mark{width:47px;height:56px}.brand{gap:9px}.brand-role{font-size:9px}}
 @media(max-width:370px){.topbar{padding:0 4%}.brand{font-size:19px;gap:6px}.brand-mark{width:42px;height:50px}.brand-role{font-size:8px}.nav-report{padding:8px;font-size:10px}}
+
+/* Jubilación PL: identidad gráfica propia de ámbito nacional (v1.7). */
+.brand-mark{width:92px;height:72px}
+.brand-mark img{mix-blend-mode:multiply}
+@media(max-width:720px){.brand-mark{width:59px;height:46px}.topbar{gap:8px}.brand{min-width:0}.brand-text{min-width:0}.nav-report{white-space:nowrap}}
+@media(max-width:370px){.brand-mark{width:48px;height:39px}.brand{gap:6px}.brand-role{font-size:8px}}

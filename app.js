@@ -1,6 +1,6 @@
 import {calculate, dateDay, policeDaysBetween} from './engine.js';
-import {number,date,ageAt,ageMonths,yearsMonths,routeLabel,SOURCES,CONDITIONS,diagnosisText,traceRows,advanceText,milestoneText,resultReason,ordinaryText,scenarioText} from './format.js';
-import {buildPdf} from './pdf.js';
+import {number,date,ageAt,ageMonths,yearsMonths,routeLabel,SOURCES,CONDITIONS,diagnosisText,traceRows,advanceText,milestoneText,resultReason,ordinaryText,scenarioText,showScenarios} from './format.js?v=1.3';
+import {buildPdf} from './pdf.js?v=1.3';
 const $=id=>document.getElementById(id), escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arrow='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg>';
 const download='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M4 14v3h12v-3"/></svg>';
@@ -50,20 +50,20 @@ function render(result){
   $('result').innerHTML=`<article class="card result-card">
     <div class="stale-banner" id="stale-banner" hidden>Ha cambiado los datos. Vuelva a calcular para actualizar la fecha y el informe.</div>
     ${!result.input.project?'<div class="fixed-banner">Simulación sin más cotizaciones. Para aplicar el RD debe comprobarse también el alta exigida.</div>':''}
-    <div class="result-hero"><div class="result-meta"><span class="step">02 / PRIMER DÍA JUBILADO</span><span class="pill">${isExample?'Ejemplo ficticio':'Fecha orientativa'}</span></div>
+    <div class="result-hero"><div class="result-meta"><span class="step">02 / FECHA PREVISTA DE JUBILACIÓN</span><span class="pill">${isExample?'Ejemplo ficticio':'Fecha orientativa'}</span></div>
       <h2>${date(result.pensionDay,true)}</h2><p class="age">Tendrá ${ageAt(result.birth,result.pensionDay)}.</p>
       <p class="plain-outcome">${escape(advanceText(result))}</p>
     </div>
     <div class="result-body">
       <div class="key-dates"><div><span>Último día trabajado</span><strong>${date(result.day)}</strong></div><div><span>Primer día jubilado y de pensión*</span><strong>${date(result.pensionDay)}</strong></div></div>
       <p class="help">El ${date(result.day)} se incluye como día trabajado y cotizado, también si coincide con su cumpleaños.</p>
-      <div class="reason-box"><h3>Por qué sale esta fecha</h3><p>${escape(resultReason(result))}</p></div>
+      <div class="reason-box"><h3>¿Por qué no puede jubilarse antes?</h3><p>${escape(resultReason(result))}</p></div>
       <div class="ordinary-box"><div class="ordinary-heading"><h3>Edad ordinaria aplicada</h3><strong>${ageMonths(s.ordinaryMonths)}</strong></div><p>${ordinaryExplanation}</p><p class="help">Con los datos de consulta y las reglas de ${result.referenceState.rule.year}: ${ageMonths(result.referenceState.ordinaryMonths)}. La edad de referencia se actualiza en cada fecha simulada.</p></div>
       <div class="milestones"><div><h3>38 años y 6 meses cotizados</h3><p>${escape(milestoneText(global,result.reference))}</p><small>Regla desde 2027: ${number(global.target)} días globales para aplicar la edad ordinaria de 65 años.</small></div><div><h3>Tiempo policial para el límite de hasta 6 años</h3><p>${escape(milestoneText(police,result.reference))}</p><small>Se exigen ${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} como Policía Local (${number(police.target)} días) en ${s.rule.year}.</small></div></div>
       ${global.day!==null&&global.day>result.day||police.day!==null&&police.day>result.day?'<p class="help">Las fechas de cotización posteriores al resultado suponen que continúa trabajando hasta alcanzarlas.</p>':''}
       <div class="stats"><div class="stat"><small>DÍAS GLOBALES AL CESAR</small><strong>${number(s.total)}</strong><span>incluyen los días policiales</span></div><div class="stat"><small>DÍAS POLICIALES AL CESAR</small><strong>${number(s.police)}</strong><span>${s.fullPoliceYears} años completos</span></div></div>
       <div class="ordinary-forecast"><h3>Si no aplicara el adelanto policial</h3><p>${escape(ordinaryText(result))}</p><small>${result.input.project?'Esta alternativa supone que continúa cotizando hasta esa fecha.':'Esta alternativa mantiene fijos los días cotizados.'}</small></div>
-      <details class="trace"><summary>Comparar los límites de hasta 5 y 6 años</summary>${scenarios}</details>
+      ${showScenarios(result)?`<details class="trace"><summary>Comparar las fechas según los límites legales</summary>${scenarios}</details>`:''}
       <details class="trace"><summary>Ver qué ocurre al cumplir 59 y 60 años</summary><div class="diagnosis">${result.diagnostics.map(d=>`<div class="diagnosis-row"><div class="age-badge">${d.age}<small>AÑOS</small></div><div><strong>${date(d.day)} · ${d.historical?'Fecha anterior a la consulta':d.eligible?'Reúne los requisitos':'Aún no reúne los requisitos'}</strong><p>${escape(diagnosisText(d))}</p></div></div>`).join('')}</div></details>
       <details class="trace"><summary>Ver el detalle del cálculo</summary><dl>${traceRows(result).map(([a,b])=>`<div><dt>${escape(a)}</dt><dd>${escape(b)}</dd></div>`).join('')}</dl></details>
       <button class="primary" id="prepare-pdf">Descargar informe personalizado ${download}</button>

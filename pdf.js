@@ -1,5 +1,5 @@
 import {regularWidths,boldWidths} from './font-metrics.js';
-import {number,date,ageAt,ageMonths,yearsMonths,reduction,routeLabel,SOURCES,CONDITIONS,diagnosisText,advanceText,milestoneText,resultReason,ordinaryText,scenarioText} from './format.js';
+import {number,date,ageAt,ageMonths,yearsMonths,reduction,routeLabel,SOURCES,CONDITIONS,diagnosisText,advanceText,milestoneText,resultReason,ordinaryText,scenarioText,showScenarios} from './format.js?v=1.3';
 const CP={8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
 const clean=s=>String(s??'').replace(/\r\n?/g,'\n').replace(/\t/g,' ');
 const hex=s=>Array.from(clean(s),c=>{const n=c.codePointAt(0);return (n<256?n:CP[n]??63).toString(16).padStart(2,'0');}).join('');
@@ -18,7 +18,7 @@ export function buildPdf(result,person={},issued=''){
   function ensure(h){if(y+h>785)newPage();}
   function paragraph(t,size=9.5,color='muted',bold=false,gap=8){const lines=wrap(t,499,size,bold),lh=size*1.42;for(const l of lines){ensure(lh);text(l,48,y,size,bold,color);y+=lh;}y+=gap;}
   function heading(t){ensure(33);y+=8;text(t,48,y,11,true,'teal');y+=19;}
-  function row(label,value){const a=wrap(label,180,9),b=wrap(value,295,9.5,true);const height=Math.max(a.length*13,b.length*14)+10;ensure(height);a.forEach((s,i)=>text(s,48,y+i*13,9,false,'muted'));b.forEach((s,i)=>text(s,252,y+i*14,9.5,true));y+=height-6;line(y);y+=6;}
+  function row(label,value){const a=wrap(label,180,9),b=wrap(value,295,9.5,true);const height=Math.max(a.length*13,b.length*14)+10;ensure(height+6);a.forEach((s,i)=>text(s,48,y+i*13,9,false,'muted'));b.forEach((s,i)=>text(s,252,y+i*14,9.5,true));y+=height-6;line(y);y+=12;}
   newPage();text('Informe de jubilación · Policía Local',48,y,20,true);y+=23;
   paragraph(`Emitido el ${issued}${person.isExample?' · EJEMPLO FICTICIO':''}`,9,'muted',false,4);
   const name=person.name||'Persona interesada sin identificar';paragraph(name,13,'ink',true,4);
@@ -27,6 +27,7 @@ export function buildPdf(result,person={},issued=''){
   paragraph(advanceText(result),10,'ink',true,5);
   row('Último día trabajado y cotizado',date(result.day)+' · este día está incluido');
   paragraph('El día en que cumple los requisitos se trabaja, también si es su cumpleaños. La pensión se inicia al día siguiente, suponiendo alta, cese y solicitud en plazo.',8.5,'muted',false,5);
+  paragraph('¿Por qué no puede jubilarse antes?',9,'ink',true,2);
   paragraph(resultReason(result),9,'ink',false,5);
   heading('01 · Edad ordinaria y cotización');
   row('Edad ordinaria aplicada al resultado',ageMonths(result.state.ordinaryMonths));
@@ -38,16 +39,19 @@ export function buildPdf(result,person={},issued=''){
   if(person.breakdown)paragraph(`Desglose policial aportado: ${number(person.breakdown.career)} días de carrera, ${number(person.breakdown.interim)} de interinidad y ${number(person.breakdown.practice)} de prácticas efectivas.`,8.5,'muted',false,4);
   paragraph(`38 años y 6 meses globales (${number(result.milestones.global2027.target)} días, regla desde 2027): ${milestoneText(result.milestones.global2027,result.reference)}`,9,'ink',false,5);
   paragraph(`Servicio policial para el límite de hasta 6 años: ${yearsMonths(result.state.rule.sixYears,result.state.rule.sixMonths)} en ${result.state.rule.year}. ${milestoneText(result.milestones.policeSix,result.reference)}`,9,'ink',false,5);
-  paragraph(`Años policiales completos al cesar: ${result.state.fullPoliceYears}. Reducción por coeficiente antes del límite: ${reduction(result.state.coefficientDays)}.`,8.5,'muted',false,4);
+
   heading('02 · Jubilación ordinaria, sin adelanto policial');
   paragraph(ordinaryText(result),9,'ink',false,5);
   paragraph(result.input.project?'Esta alternativa y las fechas de cotización posteriores al cese suponen que continúa trabajando hasta ellas.':'Esta alternativa mantiene fijos los días cotizados.',8.5,'muted',false,4);
   newPage();text('Supuestos y fundamento del cálculo',48,y,20,true);y+=23;paragraph(name,9,'muted',false,4);
-  heading('03 · Comparación de los límites de reducción');
+  if(showScenarios(result)){
+  heading('03 · Comparación de fechas según los límites legales');
   for(const key of ['five','six']){const option=scenarioText(result,key);paragraph(option.title,9.5,'ink',true,2);paragraph(option.detail+(option.available?` Último día trabajado: ${date(option.day)}. Primer día jubilado: ${date(option.pensionDay)}.`:''),9,'muted',false,6);}
-  heading('04 · Al cumplir 59 y 60 años');
+  }
+  heading(showScenarios(result)?'04 · Al cumplir 59 y 60 años':'03 · Al cumplir 59 y 60 años');
   for(const d of result.diagnostics)paragraph(`${d.age} años (${date(d.day)}): ${diagnosisText(d)}`,8.5,'muted',false,5);
-  heading('05 · Condiciones y documentación');
+  heading(showScenarios(result)?'05 · Condiciones y documentación':'04 · Condiciones y documentación');
+  paragraph(`Años policiales completos al cesar: ${result.state.fullPoliceYears}. Reducción teórica antes del límite legal: ${reduction(result.state.coefficientDays)}. No equivale al adelanto efectivo.`,8.2,'muted',false,4);
   CONDITIONS.forEach((c,i)=>paragraph(`${i+1}. ${c}`,8.2,'muted',false,4));
   ensure(112);heading('Fuentes consultadas');
   for(const source of SOURCES){ensure(17);text(source.title,48,y,8.5,true,'teal');page.links.push({x:48,y:y-10,w:499,h:15,url:source.url});y+=17;}

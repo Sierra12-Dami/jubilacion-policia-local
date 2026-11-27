@@ -37,12 +37,14 @@ export function effectiveAdvance(result,day=result.day) {
   return ordinary<=day?'0 días':ageAt(day+1,ordinary+1);
 }
 export function advanceText(result) {
-  const s=result.state,actual=effectiveAdvance(result);
-  if(result.route==='ordinary'||actual==='0 días')return 'Con estos datos, no se obtiene un adelanto efectivo respecto a la jubilación ordinaria prevista.';
-  const days=result.route==='six'?s.reduction6:s.reduction5;
-  const first=actual===null?'No se puede cuantificar el adelanto efectivo sin una fecha ordinaria calculable.':`Adelanto efectivo respecto a la jubilación ordinaria prevista: ${actual}.`;
-  const tie=result.routes.five!==null&&result.routes.five===result.routes.six?' Los límites de 5 y 6 años conducen a la misma fecha.':'';
-  return `${first} Reducción máxima computable en esta fecha: ${reduction(days)} sobre la edad ordinaria de referencia de ${ageMonths(s.ordinaryMonths)}.${tie}`;
+  const actual=effectiveAdvance(result);
+  if(actual===null)return 'No se ha podido calcular el adelanto respecto a la jubilación ordinaria.';
+  if(actual==='0 días')return 'Con los datos introducidos, no se adelanta la jubilación ordinaria.';
+  return `Adelanto efectivo de la jubilación: ${actual}.`;
+}
+export function showScenarios(result) {
+  const {five,six,ordinary}=result.routes;
+  return five!==null&&six!==null&&five!==six&&Math.min(five,six)<(ordinary??Infinity);
 }
 export function milestoneText(m,reference) {
   if(m.already)return `Ya acreditados a ${date(reference)}.`;
@@ -51,12 +53,14 @@ export function milestoneText(m,reference) {
 }
 export function resultReason(r) {
   const s=r.state;if(!s)return '';
-  if(r.day===r.reference)return `En la fecha de consulta (${date(r.day)}) ya reúne los requisitos numéricos. No se reconstruyen fechas anteriores.`;
-  const previous=stateOn(r.input,r.day-1),period=yearsMonths(s.rule.globalYears,s.rule.globalMonths);
-  if(s.total>=s.rule.global&&previous.total<s.rule.global)return `El ${date(r.day)} completa ${period} cotizados y reúne los demás requisitos. Puede cesar ese día, sin esperar al siguiente cumpleaños.`;
-  if(r.route==='six'&&previous.police<s.rule.sixService)return `El ${date(r.day)} completa ${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} como Policía Local y reúne la edad de acceso con el límite de hasta 6 años.`;
-  if(r.route!=='ordinary'&&s.fullPoliceYears>previous.fullPoliceYears)return `El ${date(r.day)} completa ${s.fullPoliceYears} años policiales. Con esa cotización obtiene la reducción necesaria para jubilarse.`;
-  return `El ${date(r.day)} cumple la edad de acceso y ya reúne la cotización necesaria. Ese es el último día trabajado.`;
+  if(r.day===r.reference)return `En la fecha de consulta (${date(r.day)}) ya reúne los requisitos numéricos. No se calculan fechas anteriores a la consulta.`;
+  const previous=stateOn(r.input,r.day-1),period=yearsMonths(s.rule.globalYears,s.rule.globalMonths),when=date(r.day);
+  if(s.total>=s.rule.global&&previous.total<s.rule.global)return `El ${when} completa ${period} de cotización global y reúne los demás requisitos para jubilarse.`;
+  if(r.route==='six'&&previous.police<s.rule.sixService&&s.police>=s.rule.sixService)return `El ${when} completa ${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} de servicio policial y reúne los demás requisitos para jubilarse.`;
+  if(r.route!=='ordinary'&&previous.police<15*365&&s.police>=15*365)return `El ${when} alcanza los 15 años de servicio policial exigidos y reúne los demás requisitos para jubilarse.`;
+  if(r.route!=='ordinary'&&s.fullPoliceYears>previous.fullPoliceYears)return `El ${when} completa ${s.fullPoliceYears} años de servicio policial y reúne todos los requisitos para jubilarse.`;
+  if(r.route==='ordinary'&&previous.total<15*365&&s.total>=15*365)return `El ${when} completa los 15 años de cotización y reúne los requisitos de edad para la jubilación ordinaria.`;
+  return `El ${when} cumple la edad de acceso y ya reúne la cotización necesaria para jubilarse.`;
 }
 export function ordinaryText(r) {
   if(r.routes.ordinary===null)return 'No se alcanza la jubilación ordinaria con los datos y las hipótesis introducidos.';
@@ -67,10 +71,9 @@ export function ordinaryText(r) {
 }
 export function scenarioText(r,key) {
   const day=r.routes[key];
-  if(day===null)return {title:routeLabel(key),available:false,detail:'No permite jubilarse antes de la fecha sin adelanto con estos datos.'};
-  const s=stateOn(r.input,day),days=key==='six'?s.reduction6:s.reduction5;
+  if(day===null)return {title:routeLabel(key),available:false,detail:'No permite jubilarse antes de la fecha ordinaria con estos datos.'};
   return {title:routeLabel(key),available:true,day,pensionDay:day+1,
-    detail:`Reducción computable con este límite: ${reduction(days)}. Edad ordinaria de referencia: ${ageMonths(s.ordinaryMonths)}. Adelanto efectivo respecto a la jubilación ordinaria prevista: ${effectiveAdvance(r,day)??'no calculable'}.${r.routes.five!==null&&r.routes.five===r.routes.six?' Ambos límites conducen a la misma fecha.':''}`};
+    detail:`Adelanto efectivo: ${effectiveAdvance(r,day)??'no calculable'}.`};
 }
 export function diagnosisText(d) {
   if(d.historical) return 'Este cumpleaños es anterior a la consulta. El total aportado no permite conocer lo cotizado entonces.';
@@ -91,7 +94,7 @@ export function traceRows(result) {
     ['Cotización policial para el tope de 6',`${yearsMonths(s.rule.sixYears,s.rule.sixMonths)} · ${number(s.rule.sixService)} días`],
     ['Años policiales completos',String(s.fullPoliceYears)],
     ['Reducción antes de aplicar el tope',reduction(s.coefficientDays)],
-    ['Reducción máxima computable en esta fecha',result.route==='ordinary'?'Sin reducción':reduction(result.route==='six'?s.reduction6:s.reduction5)],
+    ['Reducción aplicada al cálculo de la edad (no es el adelanto efectivo)',result.route==='ordinary'?'Sin reducción':reduction(result.route==='six'?s.reduction6:s.reduction5)],
     ['Adelanto efectivo respecto a la jubilación ordinaria prevista',effectiveAdvance(result)??'No calculable'],
     ['Días futuros añadidos a cada total',number(s.elapsed)]
   ];

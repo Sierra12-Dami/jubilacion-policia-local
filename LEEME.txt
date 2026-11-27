@@ -1,0 +1,12 @@
+JUBILACIÓN PL — versión 1.1, recuperación completa y cabecera actualizada
+Autoría: Damián Guirado · Subinspector de Policía Local (R)
+
+PUBLICACIÓN EN GITHUB PAGES
+Extrae el ZIP. Sube los archivos de esta carpeta a la raíz del repositorio. En Settings > Pages selecciona Deploy from a branch, main, / (root), y guarda. El punto de entrada es index.html.
+
+PRUEBA LOCAL
+Los módulos JavaScript requieren un servidor HTTP. En una terminal abierta en esta carpeta: python -m http.server 8000. Abre http://localhost:8000/ en el navegador. Como alternativa, usa la copia HTML autónoma suministrada por separado.
+
+Se conservan íntegros los cinco módulos JavaScript recuperados. Se mantiene el CSS con las modificaciones de la cabecera. Se incorpora el SVG original y se emplea también como favicon. No se necesita servidor de aplicaciones ni cuenta de ChatGPT.
+
+Comprobaciones realizadas: importación de los módulos de cálculo y PDF en Node.js; umbral de 38 años y 6 meses, día anterior, fechas inclusivas, exclusiones y validación de entradas; creación y extracción de texto de un PDF personalizado. No se ha podido ejecutar una prueba visual en Chromium por las restricciones de acceso del entorno. No constituye una nueva auditoría jurídica.

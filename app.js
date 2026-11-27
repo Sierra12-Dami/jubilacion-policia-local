@@ -1,6 +1,6 @@
 import {calculate, dateDay, policeDaysBetween} from './engine.js';
-import {number,date,ageAt,ageMonths,yearsMonths,routeLabel,SOURCES,CONDITIONS,diagnosisText,traceRows,advanceText,milestoneText,resultReason,ordinaryText,scenarioText,showScenarios} from './format.js?v=1.3';
-import {buildPdf} from './pdf.js?v=1.3';
+import {number,date,ageAt,ageMonths,yearsMonths,routeLabel,SOURCES,CONDITIONS,diagnosisText,traceRows,advanceText,milestoneText,resultReason,ordinaryText,scenarioText,showScenarios} from './format.js?v=1.8';
+import {buildPdf} from './pdf.js?v=1.8';
 const $=id=>document.getElementById(id), escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arrow='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg>';
 const download='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M4 14v3h12v-3"/></svg>';
